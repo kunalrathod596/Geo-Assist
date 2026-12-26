@@ -1,6 +1,6 @@
 """geoassist: transparent, step-by-step tools for seismic inversion workflows.
 
-Module 1 (this release): well log import and first-hand QC.
+In this release: well log import and QC, and net-to-gross from a facies volume.
 
     >>> from geoassist.wells import load_well
     >>> from geoassist.qc import run_qc
@@ -9,4 +9,4 @@ Module 1 (this release): well log import and first-hand QC.
     >>> qc.coverage
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0a1"

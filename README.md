@@ -17,6 +17,7 @@ file's history.
 | 4. Mineralogy solver (Vsh, Vqtz) | planned |
 | 5. GMM clustering | planned |
 | 6. 3D visualisation (PyVista) | planned |
+| Net-to-gross maps from a facies volume (SEG-Y) | test release, see [docs/net_to_gross.md](docs/net_to_gross.md) |
 
 ## Quick start
 

@@ -54,3 +54,7 @@ desktop.ini
 # ---- plots written by runs ----
 *.png
 !docs/**/*.png
+
+# ---- net-to-gross runs ----
+*.xyz
+ng_out*/

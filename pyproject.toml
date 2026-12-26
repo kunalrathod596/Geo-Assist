@@ -4,14 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geoassist"
-version = "0.1.0"
-description = "Assist-don't-automate toolkit for seismic inversion workflows: well log import and QC (module 1)."
+version = "0.2.0a1"
+description = "Assist-don't-automate toolkit for seismic inversion workflows: well log import and QC and net-to-gross maps."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.23",
     "pandas>=1.5",
     "matplotlib>=3.6",
+    "segyio>=1.9.12",
 ]
 
 [project.optional-dependencies]

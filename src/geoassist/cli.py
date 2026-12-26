@@ -7,6 +7,10 @@
     geoassist logs normalize  <files/folders> -o norm --curve GR --reference BNK-4
     geoassist logs convert    <files/folders> -o out --to las|csv [--regrid 0.1524]
     geoassist logs plot       <file> -o tracks.png [--top X --base Y]
+    geoassist ng scan         <facies.sgy>                   headers, live window, facies codes
+    geoassist ng run          <facies.sgy> -o ng_out         net-to-gross maps and summary
+                              [--tmin 582 --tmax 1670] [--mixed exclude] [--gross live]
+    geoassist ng demo         demo.sgy                       write a small synthetic volume
 
 Every command that writes data also writes the processing history into the
 output (LAS ~Other section) so the result can be traced back to the source.
@@ -21,6 +25,8 @@ import sys
 import warnings
 
 import pandas as pd
+
+from . import __version__
 
 
 def _load(args):
@@ -233,10 +239,108 @@ def cmd_plot(args):
     print(f"written {args.out}")
 
 
+def _codes_arg(v):
+    try:
+        return tuple(int(c) for c in v.split(","))
+    except ValueError:
+        raise argparse.ArgumentTypeError("give facies codes separated by commas, e.g. 1,2")
+
+
+def cmd_ng_scan(args):
+    from .seismic import scan
+    i = scan(args.path, args.traces)
+    print(f"File            {i.path} ({i.size_gb:.2f} GB)")
+    print(f"Traces          {i.traces:,} x {i.samples:,} samples, {i.format}")
+    print(f"Time            {i.t_first:g} to {i.t_last:g} ms, every {i.dt_ms:g} ms")
+    print(f"Fixed length    flag = {i.fixed_length_flag} (either value is fine, no copy needed)")
+    print(f"Live window     {i.live_first:g} to {i.live_last:g} ms "
+          f"(from {i.traces_scanned:,} evenly spaced traces)")
+    print(f"Zeros           {i.pct_zero:.1f} %")
+    print(f"Distinct values {i.values.size:,}")
+    live = i.counts[i.values != 0].sum()
+    order = sorted((-c, v) for v, c in zip(i.values.tolist(), i.counts.tolist()) if v != 0)[:12]
+    for c, v in order:
+        print(f"  {v:>10.4f}  {-100 * c / live:6.2f} % of non-zero samples")
+
+
+def cmd_ng_run(args):
+    import matplotlib
+    matplotlib.use("Agg")
+    from .ntg import count_facies, net_to_gross, write_report
+    from .ntg.report import findings
+    from .seismic import HeaderBytes
+
+    def progress(done, total):
+        if sys.stderr.isatty():
+            print(f"\r  {100 * done / total:5.1f} % of traces", end="" if done < total else "\n",
+                  file=sys.stderr, flush=True)
+
+    hb = HeaderBytes(args.iline_byte, args.xline_byte, args.x_byte, args.y_byte, args.scalar_byte)
+    counts = count_facies(args.path, args.tmin, args.tmax, n_classes=args.classes, bytes_=hb,
+                          progress=progress)
+    r = net_to_gross(counts, args.mixed, args.gross, args.clean, args.sand)
+    table = write_report(counts, r, args.out)
+    print(f"Interval {counts.tmin:g}-{counts.tmax:g} ms, mixed voxels: {args.mixed}")
+    for n in findings(counts):
+        print(f"  - {n}")
+    print()
+    print(table.to_string(index=False, float_format="{:.3f}".format))
+    print(f"\nwritten to {os.path.abspath(args.out)} (start with NG_SUMMARY.md)")
+
+
+def cmd_ng_demo(args):
+    from .ntg.demo import write_demo
+    if os.path.exists(args.path):
+        sys.exit(f"{args.path} already exists; choose another name")
+    write_demo(args.path)
+    print(f"written {args.path} (synthetic, 60 x 50 traces)")
+
+
+def _add_ng(sub):
+    from .ntg.compute import GROSS, MIXED
+    ng = sub.add_parser("ng", help="net-to-gross from a facies volume (SEG-Y)")
+    ns = ng.add_subparsers(dest="cmd", required=True)
+
+    s = ns.add_parser("scan", help="headers, live time window and facies codes")
+    s.add_argument("path", help="SEG-Y file (opened read-only)")
+    s.add_argument("--traces", type=int, default=2000, help="traces to sample (default 2000)")
+    s.set_defaults(func=cmd_ng_scan)
+
+    s = ns.add_parser("run", help="net-to-gross maps and a summary",
+                      formatter_class=argparse.RawDescriptionHelpFormatter,
+                      epilog="mixed voxels (fractional codes left by smoothing):\n"
+                      + "\n".join(f"  {k:<9} {v}" for k, v in MIXED.items())
+                      + "\n\ngross:\n" + "\n".join(f"  {k:<9} {v}" for k, v in GROSS.items()))
+    s.add_argument("path", help="SEG-Y file (opened read-only)")
+    s.add_argument("-o", "--out", required=True, help="output folder")
+    s.add_argument("--tmin", type=float, help="top of the interval, ms TWT (default: whole trace)")
+    s.add_argument("--tmax", type=float, help="base of the interval, ms TWT, inclusive")
+    s.add_argument("--mixed", choices=list(MIXED), default="notebook",
+                   help="treatment of mixed voxels (default notebook; all are compared)")
+    s.add_argument("--gross", choices=list(GROSS), default="envelope",
+                   help="definition of gross (default envelope)")
+    s.add_argument("--clean", type=_codes_arg, default=(1,), help="clean sand codes (default 1)")
+    s.add_argument("--sand", type=_codes_arg, default=(1, 2), help="all sand codes (default 1,2)")
+    s.add_argument("--classes", type=int, default=3, help="highest facies code (default 3)")
+    g = s.add_argument_group("trace header bytes")
+    g.add_argument("--iline-byte", type=int, default=189)
+    g.add_argument("--xline-byte", type=int, default=193)
+    g.add_argument("--x-byte", type=int, default=181)
+    g.add_argument("--y-byte", type=int, default=185)
+    g.add_argument("--scalar-byte", type=int, default=71)
+    s.set_defaults(func=cmd_ng_run)
+
+    s = ns.add_parser("demo", help="write a small synthetic facies volume to test with")
+    s.add_argument("path", help="SEG-Y file to create")
+    s.set_defaults(func=cmd_ng_demo)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="geoassist", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--version", action="version", version=f"geoassist {__version__}")
     sub = p.add_subparsers(dest="group", required=True)
+    _add_ng(sub)
     logs = sub.add_parser("logs", help="well log import and QC")
     ls = logs.add_subparsers(dest="cmd", required=True)
 
@@ -308,7 +412,12 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     with warnings.catch_warnings():
         warnings.simplefilter("default")
-        args.func(args)
+        try:
+            args.func(args)
+        except (OSError, ValueError, ImportError) as exc:
+            if args.group != "ng":
+                raise
+            sys.exit(f"geoassist: {exc}")
 
 
 if __name__ == "__main__":
