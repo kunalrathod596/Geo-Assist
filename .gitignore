@@ -1,0 +1,60 @@
+# ---- data: never commit well or seismic data ----
+*.las
+*.LAS
+*.segy
+*.SEGY
+*.sgy
+*.SGY
+*.dlis
+*.DLIS
+*.csv
+*.xlsx
+*.xls
+*.npy
+*.npz
+*.h5
+*.hdf5
+data/
+demo_data/
+qc_*/
+qc_report*/
+cleaned/
+*_out/
+
+# ---- notebooks (source logic lives in the project files, not the repo) ----
+*.ipynb
+.ipynb_checkpoints/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---- environments ----
+.venv/
+venv/
+env/
+.env
+.conda/
+
+# ---- editors / OS ----
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- plots written by runs ----
+*.png
+!docs/**/*.png
+
+# ---- net-to-gross runs ----
+*.xyz
+ng_out*/

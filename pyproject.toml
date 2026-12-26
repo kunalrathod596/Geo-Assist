@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geoassist"
+version = "0.2.0a1"
+description = "Assist-don't-automate toolkit for seismic inversion workflows: well log import and QC and net-to-gross maps."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.23",
+    "pandas>=1.5",
+    "matplotlib>=3.6",
+    "segyio>=1.9.12",
+]
+
+[project.optional-dependencies]
+las = ["lasio>=0.30"]          # only needed for wrapped LAS 2.0 and LAS 3.0 files
+test = ["pytest>=7", "lasio>=0.30"]
+
+[project.scripts]
+geoassist = "geoassist.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
